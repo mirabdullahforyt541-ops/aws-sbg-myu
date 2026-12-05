@@ -5,17 +5,16 @@ Run `node build/assets.js` first: it writes the images and three.min.js into sit
 Layers applied on top of the original:
   1. WebGL shatter hero (hero_shatter.js) with the high-quality cut-out
   2. Chip logo + name lockup, favicon
-  3. Home: urgency pill, stats + live ring, chip board, steps, teaser, explore
+  3. Home: urgency pill, stats, how it works, hackathon teaser
   4. About: Cloud City (day/night, click-to-fly panel)
-  5. Events: copy link, calendar, ticket with QR, timeline, team finder
-  6. Team: flip cards + connection lines; Benefits: 3D rewards + counters
-  7. FAQ: search, categories; Join: step tracker, chip activation; 404 page
-  8. Global: boot screen, page transitions, cursor grid, sound toggle, easter eggs
+  5. Events: copy link + add to calendar
+  6. Benefits: 3D rewards (replaces the wireframe globe)
+  7. FAQ: two event questions; Join: step tracker; 404 page
+  8. Phone layout fixes (in features.css)
   9. Assets moved out of the HTML into site/assets/
 """
 import pathlib
 import re
-import subprocess
 import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -63,55 +62,10 @@ LOGO_PLAIN = f'<svg viewBox="0 0 9 9" aria-hidden="true"><path d="{LOGO_PATH}"/>
 FAVICON = "data:image/svg+xml," + urllib.parse.quote(
     f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 11 11"><rect x="-1" y="-1" width="11" height="11" rx="2" fill="#070b0a"/>'
     f'<path fill="#00e582" d="{LOGO_PATH}"/></svg>')
-QR_SVG = subprocess.run(["node", str(B / "qr.js"), LUMA], check=True, capture_output=True, text=True).stdout
 
 
-def boot_cells():
-    """The logo as 32 pixel cells that fly in from scattered positions."""
-    cells = []
-    for x in range(2, 7):
-        cells += [(x, 1), (x, 7)]
-    for x in (2, 4, 6):
-        cells += [(x, 0), (x, 8)]
-    for y in range(2, 7):
-        cells += [(1, y), (7, y)]
-    for y in (2, 4, 6):
-        cells += [(0, y), (8, y)]
-    out = []
-    for i, (x, y) in enumerate(cells):
-        # deterministic scatter (no randomness so builds are reproducible)
-        a = (i * 137.5) % 360
-        r = 6 + (i * 7) % 5
-        import math
-        tx = round(math.cos(math.radians(a)) * r, 2)
-        ty = round(math.sin(math.radians(a)) * r, 2)
-        tr = (i * 53) % 180 - 90
-        d = round(0.02 * i, 2)
-        out.append(f'<rect x="{x}" y="{y}" width="1" height="1" style="--tx:{tx}px;--ty:{ty}px;--tr:{tr}deg;--d:{d}s"/>')
-    return "".join(out)
-
-
-BOOT = f"""<div id="boot" role="status" aria-label="Loading">
-  <div class="boot-inner">
-    <svg class="boot-chip" viewBox="-0.5 -0.5 10 10" aria-hidden="true">{boot_cells()}<rect class="boot-core" x="2.4" y="2.4" width="4.2" height="4.2" style="--d:0s"/></svg>
-    <p class="boot-title">Initializing</p>
-    <div class="boot-bar"><i></i></div>
-    <p class="boot-log" id="bootLog">&gt; booting AWS Student Builder Group MYU</p>
-  </div>
-</div>
-<script>(function(){{var S=window.SBG=window.SBG||{{}};S.booting=true;S.bootStart=performance.now();
-try{{if(sessionStorage.getItem("sbg-booted")){{S.bootFast=true;S.booting=false;var b=document.getElementById("boot");if(b)b.remove();}}}}catch(e){{}}
-var L=["mounting /labs","provisioning cloud credits","warming up Bedrock","waking the ghost","assembling the chip"],i=0,el=document.getElementById("bootLog");
-var iv=setInterval(function(){{if(!S.booting||!el||!el.isConnected){{clearInterval(iv);return;}}el.textContent="> "+L[i%L.length];i++;}},280);}})();</script>
-<div id="wipe" aria-hidden="true">{LOGO_PLAIN}</div>
-<div id="gridGlow" aria-hidden="true"></div>
-<div id="toast" role="status" aria-live="polite"></div>
+BODY_START = """<div id="toast" role="status" aria-live="polite"></div>
 """
-
-SOUND_BTN = """<button id="soundBtn" type="button" aria-pressed="false" aria-label="Turn interface sounds on">
-      <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="m17 9 5 6m0-6-5 6"/></svg>
-    </button>
-    """
 
 HERO_CSS = """
 /* ---------- hero shatter (WebGL) ---------- */
@@ -134,24 +88,6 @@ HOME_SECTIONS = f"""
         <div class="stat"><b data-to="12">12</b><span>Months of Skill Builder access for members</span></div>
         <div class="stat"><b data-to="100" data-suffix="%">100%</b><span>Free to join for every MYU student</span></div>
       </div>
-      <div class="live-row rv">
-        <div class="live"><span class="live-dot" aria-hidden="true"></span><div class="ring" id="ringDays"><b>LIVE</b></div><span id="ringDaysLabel">Counting down to the AI Hackathon</span></div>
-        <div class="live" id="ringLabs" hidden><div class="ring"><b>LABS</b></div><span id="ringLabsLabel"></span></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="home-sec" id="toolbox">
-    <div class="wrap">
-      <div class="sec-head rv">
-        <p class="kicker">What you will build with</p>
-        <h2>One chapter. The whole <span class="hl">AWS toolbox.</span></h2>
-        <p class="lede">Every lab plugs into real AWS services. Hover a service to follow the data from the chip to the cloud.</p>
-      </div>
-      <div class="chip-stage rv" id="chipStage">
-        <canvas id="chipGl" aria-label="3D chip wired to AWS services: EC2, S3, DynamoDB, Lambda, Bedrock and API Gateway"></canvas>
-        <div class="chip-labels" id="chipLabels"></div>
-      </div>
     </div>
   </section>
 
@@ -171,14 +107,14 @@ HOME_SECTIONS = f"""
 
   <section class="home-sec" id="next-event">
     <div class="wrap">
-      <div class="teaser urgent rv">
+      <div class="teaser rv">
         <div>
           <p class="kicker" data-urgency><span data-urgency-text>Next up · Applications open</span></p>
           <h3>AI Hackathon — Build with <span style="color:var(--violet)">Kiro</span></h3>
           <p>Saturday, 12 December 2026 · 9:30 AM – 5:30 PM. Solo or teams of up to four, sponsored by AWS and Kiro.</p>
           <p class="closed-note">Applications closed — see you at the build.</p>
           <div class="hero-ctas">
-            <a class="btn btn-green apply-cta magnetic" href="{LUMA}" target="_blank" rel="noopener">Apply on Luma →</a>
+            <a class="btn btn-green apply-cta" href="{LUMA}" target="_blank" rel="noopener">Apply on Luma →</a>
             <a class="btn btn-ghost" href="#/events">Event details</a>
           </div>
         </div>
@@ -192,20 +128,6 @@ HOME_SECTIONS = f"""
     </div>
   </section>
 
-  <section class="home-sec" id="explore">
-    <div class="wrap">
-      <div class="sec-head rv">
-        <p class="kicker">Explore the chapter</p>
-        <h2>Everything in <span class="hl">one place</span></h2>
-      </div>
-      <div class="explore">
-        <a class="card tilt explore-card rv" href="#/about"><p class="num">ABOUT</p><h3>Walk through Cloud City</h3><p>An interactive 3D town of the AWS services you will learn.</p><span class="go">Open →</span></a>
-        <a class="card tilt explore-card rv" href="#/benefits"><p class="num">WHY JOIN</p><h3>Member benefits</h3><p>Expert sessions, exam vouchers, cloud credits and swag.</p><span class="go">Open →</span></a>
-        <a class="card tilt explore-card rv" href="#/team"><p class="num">TEAM</p><h3>Meet the builders</h3><p>The core team running labs, events and the hackathon.</p><span class="go">Open →</span></a>
-        <a class="card tilt explore-card rv" href="#/faq"><p class="num">FAQ</p><h3>Questions, answered</h3><p>Who can join, what you need, and how rewards work.</p><span class="go">Open →</span></a>
-      </div>
-    </div>
-  </section>
 """
 
 CITY_STAGE = """      <div class="city-stage rv" id="cityStage">
@@ -235,135 +157,22 @@ CITY_STAGE = """      <div class="city-stage rv" id="cityStage">
 EV_TOOLS = f"""
           <div class="ev-tools">
             <button type="button" class="btn btn-ghost btn-sm" data-copy-link="events"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Copy link</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-ics><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>Add to calendar (.ics)</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-ics><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>Add to calendar</button>
             <a class="btn btn-ghost btn-sm" data-gcal href="#" target="_blank" rel="noopener">Google Calendar ↗</a>
           </div>"""
 
-TIMELINE = [
-    ("09:30", "Check-in & team formation", "Find your team or go solo. Get set up and online."),
-    ("10:00", "Kickoff & theme reveal", "One theme for everyone, announced live."),
-    ("10:30", "Build sprint begins", "Build with Kiro and AWS. Mentors walk the floor."),
-    ("13:00", "Lunch & mentor check-ins", "Refuel, then a quick progress check with mentors."),
-    ("15:30", "Submissions close", "Push your code and record what you built."),
-    ("16:00", "Demos", "Every team shows their build."),
-    ("17:00", "Judging & awards", "Winners announced, swag handed out."),
-    ("17:30", "Wrap-up", "Photos, thanks and see you at the next one."),
-]
-TL_HTML = "".join(f'<li class="tl-item"><time>{t}</time><h3>{h}</h3><p>{p}</p></li>' for t, h, p in TIMELINE)
-
-TEAM_FINDER_SOLO = "Looking for a team 🙋\nName:\nSkills (frontend / backend / AI / design):\nWhat I want to build:\nAvailable for the AI Hackathon on 12 Dec: yes"
-TEAM_FINDER_LEAD = "Looking for members 🚀\nTeam name:\nWe have: (e.g. 2 devs)\nWe need: (e.g. designer, AI person)\nIdea in one line:\nDM me to join"
-
-
-def attr(s):
-    return s.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
-
-
-EVENTS_EXTRA = f"""
-      <div class="ticket-wrap rv">
-        <div class="ticket tilt" id="ticket">
-          <div class="ticket-main">
-            <span class="ticket-admit">ADMIT ONE BUILDER</span>
-            <p class="kicker">AWS Student Builder Group · MYU</p>
-            <h3>AI Hackathon — Build with <span style="color:var(--violet)">Kiro</span></h3>
-            <div class="ticket-meta">
-              <div>Date<b>Sat, 12 Dec 2026</b></div>
-              <div>Time<b>9:30 AM – 5:30 PM</b></div>
-              <div>Format<b>Solo or teams of 4</b></div>
-              <div>Sponsors<b>AWS &amp; Kiro</b></div>
-              <div>Entry<b>Apply on Luma</b></div>
-            </div>
-            <p class="closed-note" style="margin-top:14px">Applications closed — see you at the build.</p>
-          </div>
-          <div class="ticket-stub">
-            <a href="{LUMA}" target="_blank" rel="noopener" aria-label="Apply on Luma">{QR_SVG}</a>
-            <span>Scan to apply</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="tl-wrap">
-        <div class="sec-head rv" style="margin-bottom:0">
-          <p class="kicker">Build day</p>
-          <h2>Saturday, <span class="hl">9:30 to 5:30</span></h2>
-          <p class="lede">Scroll to follow the chip through the day.</p>
-          <p class="tl-note">Times are a guide. The final agenda is shared in the WhatsApp community.</p>
-        </div>
-        <ol id="timeline" class="rv">
-          <span class="tl-fill" aria-hidden="true"></span>
-          <svg class="tl-runner" viewBox="0 0 9 9" aria-hidden="true"><path d="{LOGO_PATH}"/></svg>
-          {TL_HTML}
-        </ol>
-      </div>
-
-      <div class="finder">
-        <article class="card rv">
-          <h3><span class="tag">Solo</span>Looking for a team</h3>
-          <p>Have skills but no team yet? Post a short intro in the WhatsApp community and teams will reach out.</p>
-          <pre>{TEAM_FINDER_SOLO}</pre>
-          <div class="row">
-            <button type="button" class="btn btn-ghost btn-sm" data-template="{attr(TEAM_FINDER_SOLO)}">Copy template</button>
-            <a class="btn btn-green btn-sm" href="{WA}" target="_blank" rel="noopener">Post on WhatsApp →</a>
-          </div>
-        </article>
-        <article class="card rv">
-          <h3><span class="tag b">Team</span>Looking for members</h3>
-          <p>Got a team of one to three? Say who you need and pitch your idea in a line. Teams can be up to four.</p>
-          <pre>{TEAM_FINDER_LEAD}</pre>
-          <div class="row">
-            <button type="button" class="btn btn-ghost btn-sm" data-template="{attr(TEAM_FINDER_LEAD)}">Copy template</button>
-            <a class="btn btn-green btn-sm" href="{WA}" target="_blank" rel="noopener">Post on WhatsApp →</a>
-          </div>
-        </article>
-      </div>
-"""
-
-TEAM_FOCUS = {
-    "Mohsin": ["Chapter roadmap", "Community leadership", "AWS community liaison"],
-    "Muhammad Abdullah": ["Day-to-day operations", "Events", "Community growth"],
-    "Huzaifa": ["Hands-on labs", "Hackathon infrastructure", "Deployments"],
-    "Hozaifa": ["Partnerships", "Sponsors", "Speakers & outreach"],
-}
 TEAM_IMG = {"Mohsin": "team-mohsin.webp", "Muhammad Abdullah": "team-abdullah.webp", "Huzaifa": "team-huzaifa.webp", "Hozaifa": "team-hozaifa.webp"}
 
 
-def flip_member(m):
-    inner = m.group(1)
-    role = re.search(r'<span class="mrole">([^<]+)</span>', inner).group(1)
-    name = re.search(r"<h3>([^<]+)</h3>", inner).group(1)
-    link = re.search(r'(<a class="mlink".*?</a>)', inner, re.S).group(1)
-    focus = "".join(f"<li>{f}</li>" for f in TEAM_FOCUS[name])
-    back = (f'<div class="face back"><span class="mrole">{role}</span><h3>{name}</h3>'
-            f'<p class="kicker">Focus areas</p><ul>{focus}</ul>{link}</div>')
-    front = f'<div class="face front">{inner}<p class="flip-hint" style="padding:0 20px 16px;margin:0">Hover or tap to flip</p></div>'
-    return (f'<article class="member tilt rv" tabindex="0" aria-label="{name}, {role}. Press Enter to flip the card.">'
-            f'<div class="flip">{front}{back}</div></article>')
-
-
-FAQ_TOOLS = """<div class="faq-tools">
-            <label class="faq-search"><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search questions</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-              <input id="faqSearch" type="search" placeholder="Search questions…" autocomplete="off" />
-            </label>
-            <div class="faq-cats" role="group" aria-label="Filter by category">
-              <button type="button" data-faq-cat="all" aria-pressed="true">All</button>
-              <button type="button" data-faq-cat="joining" aria-pressed="false">Joining</button>
-              <button type="button" data-faq-cat="rewards" aria-pressed="false">Rewards</button>
-              <button type="button" data-faq-cat="events" aria-pressed="false">Events</button>
-            </div>
-          </div>
-          """
-
 FAQ_EVENTS = f"""
-          <details class="faq-item" data-cat="events">
-            <summary>Can I enter the AI Hackathon solo?<span class="faq-tag events">Events</span><span class="plus" aria-hidden="true">+</span></summary>
+          <details class="faq-item">
+            <summary>Can I enter the AI Hackathon solo?<span class="plus" aria-hidden="true">+</span></summary>
             <div class="ans">Yes. You can enter solo or with a team of up to four. Applications are on <a href="{LUMA}" target="_blank" rel="noopener" style="color:var(--green-soft)">Luma</a>, and the WhatsApp community is where teams form.</div>
           </details>
-          <details class="faq-item" data-cat="events">
-            <summary>When and where do I find event updates?<span class="faq-tag events">Events</span><span class="plus" aria-hidden="true">+</span></summary>
+          <details class="faq-item">
+            <summary>When and where do I find event updates?<span class="plus" aria-hidden="true">+</span></summary>
             <div class="ans">The AI Hackathon is on Saturday, 12 December 2026, 9:30 AM to 5:30 PM. Every announcement goes to the WhatsApp community first.</div>
           </details>
-          <p id="faqEmpty" hidden>No questions match. Ask us directly in the <a href="{WA}" target="_blank" rel="noopener">WhatsApp community</a>.</p>
 """
 
 JOIN_STEPS = f"""
@@ -418,12 +227,6 @@ REWARDS = """
         <div class="rewards-caption" id="rewardsCaption" aria-live="polite"><b>Member rewards</b><span>Exam vouchers, cloud credits and swag.</span></div>
         <span class="stage-tag">Click a reward to flip it</span>
       </div>
-      <div class="stats compact rv" style="margin-top:18px">
-        <div class="stat"><b data-to="900" data-suffix="+">900+</b><span>Labs on Builder Center</span></div>
-        <div class="stat"><b data-to="12">12</b><span>Months of Skill Builder access</span></div>
-        <div class="stat"><b data-to="2">2</b><span>Certification tracks: CLF-C02 &amp; SAA-C03</span></div>
-        <div class="stat"><b data-to="4">4</b><span>Reward types: vouchers, credits, swag, certificates</span></div>
-      </div>
 """
 
 MINI_COUNTDOWN = """
@@ -470,8 +273,7 @@ out = sub(out, '<link rel="icon" href="data:," />', f'<link rel="icon" href="{FA
 out = resub(r'<img src="data:image/png;base64,[^"]+" alt="AWS Student Builder Group MYU logo" />', LOGO_SVG, out)
 out = resub(r'<img class="flogo" src="data:image/png;base64,[^"]+" alt="AWS Student Builder Group MYU logo" />',
             '<div class="foot-brand">' + LOGO_SVG + '<div><b>AWS Student Builder Group</b><span>Muslim Youth University</span></div></div>', out)
-out = sub(out, '<body>\n', '<body>\n' + BOOT)
-out = sub(out, '    <button id="menuBtn"', '    ' + SOUND_BTN + '<button id="menuBtn"')
+out = sub(out, '<body>\n', '<body>\n' + BODY_START)
 
 # ---------- 3. home ----------
 out = sub(out, "  </div><!-- /page-home -->", HOME_SECTIONS + "  </div><!-- /page-home -->")
@@ -485,55 +287,30 @@ out = cut(out, "  /* ===========================================================
           "  /* ================================================================\n     BENEFITS")
 
 # ---------- 5. events ----------
-out = sub(out, '      <div class="countdown-band rv">\n', '      <div class="countdown-band rv">\n        <canvas id="eventGl" aria-hidden="true"></canvas>\n')
 out = sub(out, f'''            <a class="btn btn-green" href="{LUMA}" target="_blank" rel="noopener">Apply on Luma →</a>
             <a class="btn btn-ghost" href="{WA}" target="_blank" rel="noopener">Find a team on WhatsApp</a>
-          </div>''', f'''            <a class="btn btn-green apply-cta magnetic" href="{LUMA}" target="_blank" rel="noopener">Apply on Luma →</a>
+          </div>''', f'''            <a class="btn btn-green apply-cta" href="{LUMA}" target="_blank" rel="noopener">Apply on Luma →</a>
             <a class="btn btn-ghost" href="{WA}" target="_blank" rel="noopener">Find a team on WhatsApp</a>
           </div>{EV_TOOLS}''')
 out = sub(out, f'''          <div class="hero-ctas" style="margin-top:18px">
             <a class="btn btn-green" href="{LUMA}" target="_blank" rel="noopener">Apply on Luma →</a>
           </div>''', f'''          <p class="closed-note" style="margin-top:14px">Applications closed — see you at the build.</p>
           <div class="hero-ctas" style="margin-top:18px">
-            <a class="btn btn-green apply-cta magnetic" href="{LUMA}" target="_blank" rel="noopener">Apply on Luma →</a>
+            <a class="btn btn-green apply-cta" href="{LUMA}" target="_blank" rel="noopener">Apply on Luma →</a>
           </div>''')
-out = sub(out, "    </div>\n  </section>\n  </div><!-- /page-events -->", EVENTS_EXTRA + "    </div>\n  </section>\n  </div><!-- /page-events -->")
 
 # ---------- 6. team + benefits ----------
-out = sub(out, """      <div class="sec-head rv">
-        <p class="kicker">Core team</p>
-        <h2>The builders running the chapter</h2>
-        <p class="lede">The founding core team of AWS Student Builder Group MYU — the people organising the labs, the workshops and the hackathon.</p>
-      </div>""", """      <svg id="teamLines" aria-hidden="true"><path d=""/><circle r="5" cx="-20" cy="-20"/></svg>
-      <div class="team-head">
-        <div class="sec-head rv">
-          <p class="kicker">Core team</p>
-          <h2>The builders running the chapter</h2>
-          <p class="lede">The founding core team of AWS Student Builder Group MYU — the people organising the labs, the workshops and the hackathon. Hover a card to find them on the network, and flip it to see what they focus on.</p>
-        </div>
-        <div id="teamNet" class="rv" aria-hidden="true"><canvas id="teamGl"></canvas></div>
-      </div>""")
-out = resub(r'<article class="member tilt rv">(.*?)</article>', flip_member, out, 4, re.S)
 out = sub(out, "      </div>\n\n      <div class=\"builder rv\">", "      </div>\n" + REWARDS + "\n      <div class=\"builder rv\">")
 
+out = sub(out, '        <canvas id="benefitsGl" aria-hidden="true"></canvas>\n', '')
+out = cut(out, "#benefitsGl{", ".builder-top{")
+out = cut(out, "  /* ================================================================\n     BENEFITS — slowly rotating wireframe globe", "  /* ================================================================\n     HERO LANYARD")
+
 # ---------- 7. faq / join / 404 ----------
-out = sub(out, """          <h2>Questions, <span class="hl">answered.</span></h2>
-        </div>""", """          <h2>Questions, <span class="hl">answered.</span></h2>
-          <div class="faq-chip" aria-hidden="true"><canvas id="faqGl"></canvas><span class="stage-tag">Open a question — the chip reacts</span></div>
-        </div>""")
-out = sub(out, '        <div class="faq-list rv">\n', '        <div class="rv">\n          ' + FAQ_TOOLS + '<div class="faq-list">\n')
-FAQ_CATS = [("Who can join", "joining", "Joining"), ("Do I need prior", "joining", "Joining"),
-            ("How do I receive AWS Exam", "rewards", "Rewards"), ("How do I get official AWS Swags", "rewards", "Rewards")]
-for start, cat, label in FAQ_CATS:
-    out = resub(r'<details class="faq-item">\n(\s*)<summary>(' + re.escape(start) + r'[^<]*)<span class="plus"',
-                rf'<details class="faq-item" data-cat="{cat}">\n\1<summary>\2<span class="faq-tag {cat}">{label}</span><span class="plus"', out)
 out = sub(out, """            <div class="ans">Official AWS merchandise (t-shirts, stickers, notebooks, pins, badges) is distributed during in-person workshops, bootcamps, hackathons, and community challenge events.</div>
           </details>
         </div>""", """            <div class="ans">Official AWS merchandise (t-shirts, stickers, notebooks, pins, badges) is distributed during in-person workshops, bootcamps, hackathons, and community challenge events.</div>
-          </details>""" + FAQ_EVENTS + """          </div>
-        </div>""")
-out = sub(out, '        <div class="rings-content">\n          <p class="kicker">Join the club</p>',
-          '        <div class="rings-content">\n          <div id="joinChip" aria-hidden="true"><canvas id="joinGl"></canvas></div>\n          <p class="kicker">Join the club</p>')
+          </details>""" + FAQ_EVENTS + """        </div>""")
 out = sub(out, '      <div class="grid3" style="margin-top:20px">\n        <article class="card contact-card rv">',
           JOIN_STEPS + '\n      <div class="grid3" style="margin-top:20px">\n        <article class="card contact-card rv">')
 out = sub(out, "  </div><!-- /page-join -->\n", "  </div><!-- /page-join -->\n" + PAGE_404)
@@ -548,7 +325,7 @@ out = sub(out, "  function showPage(name){\n    currentPage = name;",
           "  function showPage(name){\n    if(currentPage !== name) leavePage3D(currentPage);\n    currentPage = name;\n"
           "    if(name === \"404\" && window.SBG && window.SBG.show404) window.SBG.show404();")
 out = sub(out, "      readHeroProgress();\n    }); });",
-          "      readHeroProgress();\n      runPageInits(name);\n      if(window.SBG && window.SBG.timelineUpdate) window.SBG.timelineUpdate();\n    }); });")
+          "      readHeroProgress();\n      runPageInits(name);\n    }); });")
 
 # ---------- CSS + JS ----------
 out = sub(out, "@media (prefers-reduced-motion: reduce){", HERO_CSS + pages_css + feat_css + "\n@media (prefers-reduced-motion: reduce){")
